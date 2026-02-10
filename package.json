@@ -1,0 +1,14 @@
+{
+  "name": "inner-office",
+  "version": "0.1.0",
+  "description": "Work layer – pixel art desktop overlay that visualizes work activity as characters",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "NODE_ENV=development electron ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.2.0"
+  }
+}
