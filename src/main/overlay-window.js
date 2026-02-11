@@ -2,20 +2,13 @@ const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 
 function createOverlayWindow() {
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
-
   const win = new BrowserWindow({
-    width,
-    height,
-    x: 0,
-    y: 0,
-    transparent: true,
-    frame: false,
-    resizable: false,
-    hasShadow: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    type: 'panel',
+    width: 512,
+    height: 544,
+    minWidth: 256,
+    minHeight: 272,
+    resizable: true,
+    backgroundColor: '#1a1a2e',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -23,9 +16,8 @@ function createOverlayWindow() {
     },
   });
 
-  win.setIgnoreMouseEvents(true);
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.setAlwaysOnTop(true, 'screen-saver');
+  // Lock aspect ratio to room native 256:272 (16:17)
+  win.setAspectRatio(256 / 272);
 
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
 

@@ -14,6 +14,7 @@ class BaseCharacter {
     this.targetEnergy = 0.5;
     this.state = 'idle';
     this.direction = 1;
+    this.walkDir = 'down';
     this.animFrame = 0;
     this.animTick = 0;
     this.LERP_SPEED = 0.05;
@@ -53,7 +54,7 @@ class BaseCharacter {
       this.state = 'idle';
     }
 
-    if (this.state === 'walking' && this.floorBounds) {
+    if (this.state === 'walking' && this.floorBounds && (this.tileX == null || this.tileY == null)) {
       const floor = this.floorBounds;
       const groundYMin = this.canvasHeight - (floor.y + floor.h);
       const groundYMax = this.canvasHeight - floor.y;
@@ -93,6 +94,7 @@ class BaseCharacter {
       y: this.groundY,
       frame: this.animFrame,
       direction: this.direction,
+      walkDir: this.walkDir,
     };
   }
 }
@@ -135,52 +137,40 @@ class SpriteSheet {
   }
 }
 
-function generatePlaceholderSheet(color, accentColor) {
-  const fw = 16, fh = 16, cols = 4, rows = 3;
-  const offscreen = document.createElement('canvas');
-  offscreen.width = fw * cols;
-  offscreen.height = fh * rows;
-  const c = offscreen.getContext('2d');
-
-  function draw(col, row, bodyOffsetY, legSpread, sitting) {
-    const ox = col * fw, oy = row * fh;
-    const bodyH = sitting ? 6 : 8;
-    const bodyY = sitting ? oy + 6 : oy + bodyOffsetY;
-
-    // Body
-    c.fillStyle = color;
-    c.fillRect(ox + 5, bodyY, 6, bodyH);
-
-    // Head
-    c.fillStyle = accentColor;
-    c.fillRect(ox + 6, oy + Math.max(0, bodyOffsetY - 3), 4, 3);
-
-    // Legs
-    if (!sitting) {
-      c.fillStyle = color;
-      c.fillRect(ox + 5 - legSpread, oy + bodyOffsetY + bodyH, 2, 3);
-      c.fillRect(ox + 9 + legSpread, oy + bodyOffsetY + bodyH, 2, 3);
-    } else {
-      c.fillStyle = color;
-      c.fillRect(ox + 4, oy + 12, 8, 2);
-    }
-  }
-
-  // idle
-  for (let f = 0; f < 4; f++) draw(f, 0, f % 2 === 0 ? 4 : 5, 0, false);
-  // walking
-  const legs = [1, 0, -1, 0];
-  for (let f = 0; f < 4; f++) draw(f, 1, 4, legs[f], false);
-  // sitting
-  for (let f = 0; f < 2; f++) draw(f, 2, 0, 0, true);
-
-  const img = new Image();
-  img.src = offscreen.toDataURL();
-
-  return new SpriteSheet(img, fw, fh, {
-    idle: { row: 0, frames: 4 },
-    walking: { row: 1, frames: 4 },
-    sitting: { row: 2, frames: 2 },
+// Load Adam_16x16.png and strip near-black background → transparent
+function loadAdamSheet(src) {
+  return new Promise(function (resolve) {
+    const img = new Image();
+    img.onload = function () {
+      const fw = 16, fh = 32;
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx2 = c.getContext('2d');
+      ctx2.drawImage(img, 0, 0);
+      const id = ctx2.getImageData(0, 0, c.width, c.height);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 10 && d[i + 1] < 10 && d[i + 2] < 10) {
+          d[i + 3] = 0; // make near-black transparent
+        }
+      }
+      ctx2.putImageData(id, 0, 0);
+      const cleaned = new Image();
+      cleaned.onload = function () {
+        resolve(new SpriteSheet(cleaned, fw, fh, {
+          idle:       { row: 0, frames: 6 },
+          walk_down:  { row: 1, frames: 6 },
+          walk_left:  { row: 2, frames: 6 },
+          walk_right: { row: 3, frames: 6 },
+          walk_up:    { row: 4, frames: 6 },
+          sitting:    { row: 0, frames: 6 },
+        }));
+      };
+      cleaned.src = c.toDataURL();
+    };
+    img.onerror = function () { resolve(null); };
+    img.src = src;
   });
 }
 
@@ -189,14 +179,13 @@ function generatePlaceholderSheet(color, accentColor) {
 const canvas = document.getElementById('overlay');
 const ctx = canvas.getContext('2d');
 
-const SCALE = 4;
+const SCALE = 1;
 const FRAME_W = 16;
-const FRAME_H = 16;
+const FRAME_H = 32;
 const TARGET_FPS = 30;
 const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
-const DEBUG_ATLAS_CHECK = true;
-const DEBUG_TILE_PICKER = true;
+const DEBUG_ATLAS_CHECK = false;
 
 let lastSignals = { activeApp: '', keyboardRate: 0, windowSwitchRate: 0, cpuLoad: 0 };
 let characters = [];
@@ -206,14 +195,15 @@ let mouseX = 0;
 let mouseY = 0;
 let propsScrollY = 0;
 
-function init() {
+async function init() {
   ctx.imageSmoothingEnabled = false;
 
-  // Generate placeholder sprite sheets with distinct colors
+  // Load Adam sprite sheet — all characters share the same sheet
+  const adamSheet = await loadAdamSheet('../assets/sprites/Adam_16x16.png');
   spriteSheets = {
-    walker: generatePlaceholderSheet('#5B8C5A', '#3E5F3E'),    // green
-    operator: generatePlaceholderSheet('#C06040', '#8B3A2A'),   // warm red-brown
-    switcher: generatePlaceholderSheet('#4A7FB5', '#2E5A8A'),   // blue
+    walker: adamSheet,
+    operator: adamSheet,
+    switcher: adamSheet,
   };
 
   const groundY = 80;
@@ -223,28 +213,38 @@ function init() {
     new Switcher({ x: 0, groundY }),
   ];
 
-  function setSize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    Room.init({ canvasWidth: canvas.width, canvasHeight: canvas.height });
-    const screenW = canvas.width;
-    characters[0].x = screenW * 0.25;
-    characters[1].x = screenW * 0.5;
-    characters[2].x = screenW * 0.75;
-    for (const c of characters) {
-      c.setWanderBounds(100, screenW - 100);
-    }
+  // Fixed canvas resolution = room native size; CSS handles scaling
+  canvas.width = Room.ROOM_W;   // 256
+  canvas.height = Room.ROOM_H;  // 400
+  Room.init({ canvasWidth: canvas.width, canvasHeight: canvas.height });
+
+  for (let i = 0; i < characters.length; i++) {
+    const c = characters[i];
+    const spawn = Room.findWalkableSpawn();
+    c.tileX = spawn.tileX;
+    c.tileY = spawn.tileY;
+    c.tileTargetX = null;
+    c.tileTargetY = null;
+    const p = Room.tileToPixel(c.tileX, c.tileY, canvas.height);
+    c.x = p.x;
+    c.groundY = p.groundY;
   }
-  setSize();
-  window.addEventListener('resize', setSize);
+  for (const c of characters) {
+    c.setWanderBounds(100, canvas.width - 100);
+  }
 
   window.innerOffice.onSignalsUpdate((signals) => {
     lastSignals = signals;
   });
 
-  window.addEventListener('keydown', function (e) {
-    if (e.key === 'p' || e.key === 'P') showAtlasDebug = !showAtlasDebug;
-  });
+  if (window.innerOffice.onDebugToggleTilePicker) {
+    window.innerOffice.onDebugToggleTilePicker(function (enabled) {
+      if (typeof Room !== 'undefined' && Room._setDebugTilePicker) {
+        Room._setDebugTilePicker(enabled);
+      }
+    });
+  }
+
   canvas.addEventListener('mousemove', function (e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -254,7 +254,7 @@ function init() {
   });
 
   canvas.addEventListener('wheel', function (e) {
-    if (!DEBUG_TILE_PICKER || typeof Room === 'undefined' || !Room.getTilePickerRects) return;
+    if (typeof Room === 'undefined' || !Room.isDebugTilePicker || !Room.isDebugTilePicker() || !Room.getTilePickerRects) return;
     const layout = Room.getTilePickerRects(propsScrollY);
     const maxScroll = layout.maxScroll || 0;
     propsScrollY = Math.max(0, Math.min(maxScroll, propsScrollY + e.deltaY));
@@ -262,7 +262,7 @@ function init() {
   }, { passive: false });
 
   canvas.addEventListener('click', function (e) {
-    if (!DEBUG_TILE_PICKER || typeof Room === 'undefined' || !Room.getTilePickerPick) return;
+    if (typeof Room === 'undefined' || !Room.isDebugTilePicker || !Room.isDebugTilePicker() || !Room.getTilePickerPick) return;
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -295,8 +295,6 @@ function loop(timestamp) {
 
   const floor = Room.getFloorBounds();
   const spriteW = FRAME_W * SCALE;
-  const groundYMin = canvas.height - (floor.y + floor.h);
-  const groundYMax = canvas.height - floor.y;
 
   for (const char of characters) {
     char.setFloorBounds(floor, canvas.height, spriteW);
@@ -304,67 +302,51 @@ function loop(timestamp) {
   }
 
   for (const char of characters) {
-    char.x = Math.max(floor.x, Math.min(floor.x + floor.w - spriteW, char.x));
-    char.groundY = Math.max(groundYMin, Math.min(groundYMax, char.groundY));
-  }
-
-  const HITBOX = 14;
-  const SEPARATION_STEP = 1.5;
-  for (let i = 0; i < characters.length; i++) {
-    for (let j = i + 1; j < characters.length; j++) {
-      const a = characters[i];
-      const b = characters[j];
-      const ax = a.x + spriteW / 2;
-      const ay = canvas.height - a.groundY - 7;
-      const bx = b.x + spriteW / 2;
-      const by = canvas.height - b.groundY - 7;
-      const dx = bx - ax;
-      const dy = by - ay;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < HITBOX && dist > 0) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        a.x -= nx * SEPARATION_STEP;
-        a.groundY += ny * SEPARATION_STEP;
-        b.x += nx * SEPARATION_STEP;
-        b.groundY -= ny * SEPARATION_STEP;
-      }
+    if (char.tileX == null || char.tileY == null) {
+      const b = Room.getInteriorTileBounds();
+      char.tileX = (b.minX + b.maxX) / 2;
+      char.tileY = (b.minY + b.maxY) / 2;
+      char.tileTargetX = char.tileTargetY = null;
+    }
+    if (char.state === 'walking' && Room.stepCharacterTowardTarget) {
+      Room.stepCharacterTowardTarget(char);
     }
   }
-
+  if (Room.separation) Room.separation(characters);
+  if (Room.clampCharacters) Room.clampCharacters(characters);
   for (const char of characters) {
-    char.x = Math.max(floor.x, Math.min(floor.x + floor.w - spriteW, char.x));
-    char.groundY = Math.max(groundYMin, Math.min(groundYMax, char.groundY));
+    const p = Room.tileToPixel(char.tileX, char.tileY, canvas.height);
+    char.x = p.x;
+    char.groundY = p.groundY;
   }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  Room.drawBase(ctx);
-  Room.drawObjectsBack(ctx);
 
-  const sortedChars = characters.slice().sort((a, b) => a.groundY - b.groundY);
-  for (const char of sortedChars) {
+  // Layer 0: floor/walls
+  Room.drawBase(ctx);
+
+  // Characters (between floor and furniture)
+  for (const char of characters) {
     const rs = char.getRenderState();
     const sheet = spriteSheets[rs.spriteKey];
     if (!sheet) continue;
 
-    const { sx, sy, sw, sh } = sheet.getFrame(rs.state, rs.frame);
+    let animName = rs.state;
+    if (rs.state === 'walking') {
+      animName = 'walk_' + (rs.walkDir || 'down');
+    }
+
+    const { sx, sy, sw, sh } = sheet.getFrame(animName, rs.frame);
     const drawX = rs.x;
     const drawY = canvas.height - rs.y - FRAME_H * SCALE;
 
-    ctx.save();
-    if (rs.direction === -1) {
-      ctx.translate(drawX + FRAME_W * SCALE, drawY);
-      ctx.scale(-1, 1);
-      ctx.drawImage(sheet.image, sx, sy, sw, sh, 0, 0, FRAME_W * SCALE, FRAME_H * SCALE);
-    } else {
-      ctx.drawImage(sheet.image, sx, sy, sw, sh, drawX, drawY, FRAME_W * SCALE, FRAME_H * SCALE);
-    }
-    ctx.restore();
+    ctx.drawImage(sheet.image, sx, sy, sw, sh, drawX, drawY, FRAME_W * SCALE, FRAME_H * SCALE);
   }
 
-  Room.drawObjectsFront(ctx);
+  // Layer 1: furniture overlay (in front of characters)
+  Room.drawProps(ctx);
 
-  if (DEBUG_TILE_PICKER && typeof Room !== 'undefined' && Room.drawTilePicker) {
+  if (typeof Room !== 'undefined' && Room.isDebugTilePicker && Room.isDebugTilePicker() && Room.drawTilePicker) {
     Room.drawTilePicker(ctx, mouseX, mouseY, propsScrollY);
   } else if (DEBUG_ATLAS_CHECK && typeof Room !== 'undefined' && Room.drawAtlasHealthCheck) {
     Room.drawAtlasHealthCheck(ctx);
