@@ -1,0 +1,196 @@
+{
+  "character": "Adam",
+  "frame_width": 16,
+  "frame_height": 32,
+  "background": "black (RGB ~0-5), treat as transparent",
+  
+  "direction_order": ["right", "back", "left", "front"],
+  "direction_note": "All single-row spritesheets group frames as: [right×N, back×N, left×N, front×N]",
+
+  "spritesheets": {
+    "walk": {
+      "file": "Adam_16x16.png",
+      "size": "768x288",
+      "layout": "multi_row",
+      "rows": {
+        "0": { "action": "idle", "frames": 4, "per_direction": 1, "note": "static idle, 1 frame per dir" },
+        "1": { "action": "walk_right", "frames": 6, "note": "6-frame walk cycle facing right" },
+        "2": { "action": "walk_right_alt", "frames": 6, "note": "slightly different right walk" },
+        "3": { "action": "walk_left", "frames": 6, "note": "3 frames visible, left-facing walk" },
+        "4": { "action": "walk_back", "frames": 6, "note": "walking away (back view)" },
+        "5": { "action": "walk_front", "frames": 6, "note": "walking toward camera" },
+        "6": { "action": "extra_1", "frames": 9 },
+        "7": { "action": "extra_2", "frames": 18 },
+        "8": { "action": "all_combined", "frames": 48, "note": "all directions, 12 per dir" }
+      }
+    },
+    
+    "idle": {
+      "file": "Adam_idle_16x16.png",
+      "size": "64x32",
+      "layout": "single_row",
+      "total_frames": 4,
+      "per_direction": 1,
+      "speed_ms": 0,
+      "loop": false,
+      "use": "Static standing pose when character stops"
+    },
+
+    "idle_anim": {
+      "file": "Adam_idle_anim_16x16.png",
+      "size": "384x32",
+      "layout": "single_row",
+      "total_frames": 24,
+      "per_direction": 6,
+      "speed_ms": 180,
+      "loop": true,
+      "use": "Breathing animation when standing still (primary idle)"
+    },
+
+    "run": {
+      "file": "Adam_run_16x16.png",
+      "size": "384x32",
+      "layout": "single_row",
+      "total_frames": 24,
+      "per_direction": 6,
+      "speed_ms": 80,
+      "loop": true,
+      "use": "Fast movement between locations"
+    },
+
+    "sit": {
+      "file": "Adam_sit_16x16.png",
+      "size": "384x32",
+      "layout": "single_row",
+      "total_frames": 24,
+      "per_direction": 6,
+      "speed_ms": 200,
+      "loop": true,
+      "use": "Sitting at desk working - typing animation"
+    },
+
+    "sit2": {
+      "file": "Adam_sit2_16x16.png",
+      "size": "384x32",
+      "layout": "single_row",
+      "total_frames": 24,
+      "per_direction": 6,
+      "speed_ms": 200,
+      "loop": true,
+      "use": "Sitting variant - different posture"
+    },
+
+    "sit3": {
+      "file": "Adam_sit3_16x16.png",
+      "size": "192x32",
+      "layout": "single_row",
+      "total_frames": 12,
+      "per_direction": 3,
+      "speed_ms": 200,
+      "loop": true,
+      "use": "Sitting variant 3"
+    },
+
+    "phone": {
+      "file": "Adam_phone_16x16.png",
+      "size": "144x32",
+      "layout": "single_row",
+      "total_frames": 9,
+      "per_direction": null,
+      "speed_ms": 150,
+      "loop": true,
+      "use": "On phone call - front-facing only (single direction)",
+      "note": "9 frames, all front-facing. Use only for front direction."
+    },
+
+    "reading": {
+      "file": "Adam_reading_16x16.png",
+      "size": "288x32",
+      "layout": "single_row",
+      "total_frames": 18,
+      "per_direction": null,
+      "speed_ms": 200,
+      "loop": true,
+      "use": "Reading documents - front-facing only",
+      "note": "18 frames, front-facing. Frames 0-5 and 6-11 appear similar, 12-17 page turning."
+    }
+  },
+
+  "behavior_state_machine": {
+    "description": "Natural office worker behavior",
+    "states": {
+      "working": {
+        "animation": "sit",
+        "direction": "back",
+        "duration_sec": [30, 120],
+        "position": "at assigned desk",
+        "transitions": ["walk_to_water", "walk_to_printer", "phone_call", "reading", "walk_to_chat", "idle_stretch"]
+      },
+      "idle_stretch": {
+        "animation": "idle_anim",
+        "duration_sec": [3, 8],
+        "position": "next to desk",
+        "transitions": ["working", "walk_to_water"]
+      },
+      "walking": {
+        "animation": "walk (row 1-4 based on direction)",
+        "speed": "0.03 tiles/frame",
+        "transitions": ["arrive at destination → next state"]
+      },
+      "walk_to_water": {
+        "animation": "walking",
+        "destination": "water cooler",
+        "next_state": "drinking"
+      },
+      "drinking": {
+        "animation": "idle_anim",
+        "direction": "front",
+        "duration_sec": [3, 6],
+        "transitions": ["working"]
+      },
+      "walk_to_printer": {
+        "animation": "walking",
+        "destination": "printer",
+        "next_state": "at_printer"
+      },
+      "at_printer": {
+        "animation": "idle_anim",
+        "duration_sec": [4, 10],
+        "transitions": ["working"]
+      },
+      "phone_call": {
+        "animation": "phone",
+        "direction": "front",
+        "duration_sec": [8, 20],
+        "position": "at desk (standing)",
+        "transitions": ["working"]
+      },
+      "reading": {
+        "animation": "reading",
+        "direction": "front",
+        "duration_sec": [5, 15],
+        "position": "at desk",
+        "transitions": ["working"]
+      },
+      "walk_to_chat": {
+        "animation": "walking",
+        "destination": "near another character",
+        "next_state": "chatting"
+      },
+      "chatting": {
+        "animation": "idle_anim",
+        "duration_sec": [5, 15],
+        "transitions": ["working"]
+      }
+    },
+    "transition_weights": {
+      "working → idle_stretch": 0.15,
+      "working → walk_to_water": 0.1,
+      "working → walk_to_printer": 0.08,
+      "working → phone_call": 0.1,
+      "working → reading": 0.07,
+      "working → walk_to_chat": 0.05,
+      "working → working (continue)": 0.45
+    }
+  }
+}

@@ -4,9 +4,9 @@ const path = require('path');
 function createOverlayWindow() {
   const win = new BrowserWindow({
     width: 512,
-    height: 544,
+    height: 800,
     minWidth: 256,
-    minHeight: 272,
+    minHeight: 400,
     resizable: true,
     backgroundColor: '#1a1a2e',
     webPreferences: {
@@ -17,7 +17,7 @@ function createOverlayWindow() {
   });
 
   // Lock aspect ratio to room native 256:272 (16:17)
-  win.setAspectRatio(256 / 272);
+  win.setAspectRatio(256 / 400);
 
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
 

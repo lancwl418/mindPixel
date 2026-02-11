@@ -8,7 +8,7 @@ const Room = (function () {
   const TILE_SIZE = 16;
   const SCALE = 1;
   const ROOM_W = 256;   // image width in px
-  const ROOM_H = 272;   // image height in px (cropped to content)
+  const ROOM_H = 400;   // image height in px
   const ROOM_COLS = ROOM_W / TILE_SIZE;  // 16
   const ROOM_ROWS = ROOM_H / TILE_SIZE;  // 25
   const TILE_PX = TILE_SIZE * SCALE;
@@ -29,8 +29,11 @@ const Room = (function () {
   var originY = 0;
 
   var floorImg = null;   // layer 0: floor + walls
-  var propsImg = null;   // layer 1: furniture overlay
+  var propsImg = null;   // layer 1: furniture overlay (may be shorter than floor)
+  var propsH = 0;        // actual height of props image
+  var propsRows = 0;     // tile rows in props image
   var collisionMap = null;
+  var layer1Objects = null;  // objects from layer1_objects.json for depth sorting
 
   function loadImage(src) {
     return new Promise(function (resolve, reject) {
@@ -38,6 +41,22 @@ const Room = (function () {
       img.onload = function () { resolve(img); };
       img.onerror = function () { reject(new Error('Load failed: ' + src)); };
       img.src = src;
+    });
+  }
+
+  function loadJSON(src) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', src, true);
+      xhr.onload = function () {
+        if (xhr.status === 200 || xhr.status === 0) {
+          resolve(JSON.parse(xhr.responseText));
+        } else {
+          reject(new Error('Load failed: ' + src));
+        }
+      };
+      xhr.onerror = function () { reject(new Error('Load failed: ' + src)); };
+      xhr.send();
     });
   }
 
@@ -59,10 +78,10 @@ const Room = (function () {
     // Also draw props layer to mark furniture as blocked
     var propsCanvas = document.createElement('canvas');
     propsCanvas.width = ROOM_W;
-    propsCanvas.height = ROOM_H;
+    propsCanvas.height = ROOM_H;  // full room size, props drawn at top
     var pctx = propsCanvas.getContext('2d');
     if (propsImg) {
-      pctx.drawImage(propsImg, 0, 0);
+      pctx.drawImage(propsImg, 0, 0);  // props align to top-left
     }
     var propsData = pctx.getImageData(0, 0, ROOM_W, ROOM_H);
     var pd = propsData.data;
@@ -104,12 +123,15 @@ const Room = (function () {
     loadAtlases: function (basePath) {
       basePath = basePath || '';
       return Promise.all([
-        loadImage(basePath + 'layer0_floor.png'),
-        loadImage(basePath + 'layer1_props.png')
-      ]).then(function (imgs) {
-        floorImg = imgs[0];
-        propsImg = imgs[1];
-        // Build collision map after both images are loaded
+        loadImage(basePath + 'layer0_clean.png'),
+        loadImage(basePath + 'layer1_props.png'),
+        loadJSON(basePath + 'layer1_objects_final.json')
+      ]).then(function (results) {
+        floorImg = results[0];
+        propsImg = results[1];
+        propsH = propsImg.naturalHeight;
+        propsRows = Math.floor(propsH / TILE_SIZE);
+        layer1Objects = results[2].objects;
         buildCollisionMap();
       });
     },
@@ -237,20 +259,26 @@ const Room = (function () {
       ctx.restore();
     },
 
-    // Draw furniture overlay (in front of characters)
-    drawProps: function (ctx) {
+    // Return the array of layer1 objects for depth sorting
+    getLayer1Objects: function () {
+      return layer1Objects;
+    },
+
+    // Draw a single layer1 object by blitting its bounding box from propsImg
+    drawLayer1Object: function (ctx, obj) {
       if (!propsImg) return;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(propsImg, originX, originY, ROOM_W * SCALE, ROOM_H * SCALE);
+      ctx.drawImage(propsImg,
+        obj.x, obj.y, obj.w, obj.h,
+        originX + obj.x * SCALE, originY + obj.y * SCALE,
+        obj.w * SCALE, obj.h * SCALE);
       ctx.restore();
     },
 
+    getRoomRows: function () { return ROOM_ROWS; },
+
     // Legacy stubs
-    getPropDrawList: function () { return []; },
-    drawPropAt: function () {},
-    drawObjectsBack: function () {},
-    drawObjectsFront: function () {},
     isDebugTilePicker: function () { return false; },
     _setDebugTilePicker: function () {},
     drawTilePicker: function () {},

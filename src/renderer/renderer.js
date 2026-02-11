@@ -1,242 +1,184 @@
-// Character classes (pure JS, no Node deps) — bundled inline for renderer process
-// In production these would be shared via a bundler; for now we duplicate the logic.
-
-const WANDER_REACH = 8;
-const WANDER_SPEED = 0.8;
-
-class BaseCharacter {
-  constructor({ name, spriteKey, x, groundY }) {
-    this.name = name;
-    this.spriteKey = spriteKey;
-    this.x = x;
-    this.groundY = groundY;
-    this.energy = 0.5;
-    this.targetEnergy = 0.5;
-    this.state = 'idle';
-    this.direction = 1;
-    this.walkDir = 'down';
-    this.animFrame = 0;
-    this.animTick = 0;
-    this.LERP_SPEED = 0.05;
-    this.WALK_SPEED_BASE = 0.3;
-    this.WALK_SPEED_MAX = 1.5;
-    this.WANDER_MIN = 100;
-    this.WANDER_MAX = 1400;
-    this.targetX = null;
-    this.targetGroundY = null;
-    this.floorBounds = null;
-    this.canvasHeight = 0;
-    this.spriteW = 64;
-  }
-
-  setWanderBounds(min, max) {
-    this.WANDER_MIN = min;
-    this.WANDER_MAX = max;
-  }
-
-  setFloorBounds(floor, canvasHeight, spriteW) {
-    this.floorBounds = floor;
-    this.canvasHeight = canvasHeight;
-    if (spriteW != null) this.spriteW = spriteW;
-  }
-
-  mapSignals(_signals) {}
-
-  tick(signals) {
-    this.mapSignals(signals);
-    this.energy += (this.targetEnergy - this.energy) * this.LERP_SPEED;
-
-    if (this.energy < 0.2) {
-      this.state = 'sitting';
-    } else if (this.energy > 0.6) {
-      this.state = 'walking';
-    } else {
-      this.state = 'idle';
-    }
-
-    if (this.state === 'walking' && this.floorBounds && (this.tileX == null || this.tileY == null)) {
-      const floor = this.floorBounds;
-      const groundYMin = this.canvasHeight - (floor.y + floor.h);
-      const groundYMax = this.canvasHeight - floor.y;
-      const needTarget = this.targetX == null ||
-        (Math.abs(this.x - this.targetX) < WANDER_REACH && Math.abs(this.groundY - this.targetGroundY) < WANDER_REACH);
-      if (needTarget) {
-        this.targetX = floor.x + Math.random() * Math.max(0, floor.w - this.spriteW);
-        const targetY = floor.y + Math.random() * floor.h;
-        this.targetGroundY = this.canvasHeight - targetY;
-      }
-      const dx = this.targetX - this.x;
-      const dy = this.targetGroundY - this.groundY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 0) {
-        const t = (this.energy - 0.6) / 0.4;
-        const speed = (this.WALK_SPEED_BASE + t * (this.WALK_SPEED_MAX - this.WALK_SPEED_BASE)) * 0.5;
-        const step = Math.min(speed, dist);
-        this.x += (dx / dist) * step;
-        this.groundY += (dy / dist) * step;
-        this.direction = dx >= 0 ? 1 : -1;
-      }
-    }
-
-    this.animTick++;
-    const framesPerTick = this.state === 'walking' ? 6 : 12;
-    if (this.animTick >= framesPerTick) {
-      this.animTick = 0;
-      this.animFrame++;
-    }
-  }
-
-  getRenderState() {
-    return {
-      spriteKey: this.spriteKey,
-      state: this.state,
-      x: Math.round(this.x),
-      y: this.groundY,
-      frame: this.animFrame,
-      direction: this.direction,
-      walkDir: this.walkDir,
-    };
-  }
-}
-
-class Walker extends BaseCharacter {
-  constructor(opts) { super({ name: 'Walker', spriteKey: 'walker', ...opts }); }
-  mapSignals(s) { this.targetEnergy = s.keyboardRate; }
-}
-
-class Operator extends BaseCharacter {
-  constructor(opts) { super({ name: 'Operator', spriteKey: 'operator', ...opts }); }
-  mapSignals(s) { this.targetEnergy = s.cpuLoad; }
-}
-
-class Switcher extends BaseCharacter {
-  constructor(opts) { super({ name: 'Switcher', spriteKey: 'switcher', ...opts }); this.LERP_SPEED = 0.08; }
-  mapSignals(s) { this.targetEnergy = Math.min(1, s.windowSwitchRate / 0.5); }
-}
-
 // --- Sprite Sheet ---
 
-class SpriteSheet {
-  constructor(image, frameWidth, frameHeight, animations) {
-    this.image = image;
-    this.frameWidth = frameWidth;
-    this.frameHeight = frameHeight;
-    this.animations = animations;
-  }
-
-  getFrame(animationName, frameIndex) {
-    const anim = this.animations[animationName];
-    if (!anim) return { sx: 0, sy: 0, sw: this.frameWidth, sh: this.frameHeight };
-    const frame = frameIndex % anim.frames;
-    return {
-      sx: frame * this.frameWidth,
-      sy: anim.row * this.frameHeight,
-      sw: this.frameWidth,
-      sh: this.frameHeight,
-    };
-  }
+function SpriteSheet(image, frameWidth, frameHeight, animations) {
+  this.image = image;
+  this.frameWidth = frameWidth;
+  this.frameHeight = frameHeight;
+  this.animations = animations;
 }
 
-// Load Adam_16x16.png and strip near-black background → transparent
-function loadAdamSheet(src) {
-  return new Promise(function (resolve) {
-    const img = new Image();
-    img.onload = function () {
-      const fw = 16, fh = 32;
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const ctx2 = c.getContext('2d');
-      ctx2.drawImage(img, 0, 0);
-      const id = ctx2.getImageData(0, 0, c.width, c.height);
-      const d = id.data;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i] < 10 && d[i + 1] < 10 && d[i + 2] < 10) {
-          d[i + 3] = 0; // make near-black transparent
-        }
-      }
-      ctx2.putImageData(id, 0, 0);
-      const cleaned = new Image();
-      cleaned.onload = function () {
-        resolve(new SpriteSheet(cleaned, fw, fh, {
-          idle:       { row: 0, frames: 6 },
-          walk_down:  { row: 1, frames: 6 },
-          walk_left:  { row: 2, frames: 6 },
-          walk_right: { row: 3, frames: 6 },
-          walk_up:    { row: 4, frames: 6 },
-          sitting:    { row: 0, frames: 6 },
-        }));
-      };
-      cleaned.src = c.toDataURL();
-    };
-    img.onerror = function () { resolve(null); };
-    img.src = src;
+SpriteSheet.prototype.getFrame = function (animationName, frameIndex) {
+  var anim = this.animations[animationName];
+  if (!anim) return { sx: 0, sy: 0, sw: this.frameWidth, sh: this.frameHeight };
+  var frame = frameIndex % anim.frames;
+  return {
+    sx: frame * this.frameWidth,
+    sy: anim.row * this.frameHeight,
+    sw: this.frameWidth,
+    sh: this.frameHeight,
+  };
+};
+
+function generatePlaceholderSheet(color, accentColor) {
+  var fw = 16, fh = 16, cols = 4, rows = 3;
+  var offscreen = document.createElement('canvas');
+  offscreen.width = fw * cols;
+  offscreen.height = fh * rows;
+  var c = offscreen.getContext('2d');
+
+  function draw(col, row, bodyOffsetY, legSpread, sitting) {
+    var ox = col * fw, oy = row * fh;
+    var bodyH = sitting ? 6 : 8;
+    var bodyY = sitting ? oy + 6 : oy + bodyOffsetY;
+
+    // Body
+    c.fillStyle = color;
+    c.fillRect(ox + 5, bodyY, 6, bodyH);
+
+    // Head
+    c.fillStyle = accentColor;
+    c.fillRect(ox + 6, oy + Math.max(0, bodyOffsetY - 3), 4, 3);
+
+    // Legs
+    if (!sitting) {
+      c.fillStyle = color;
+      c.fillRect(ox + 5 - legSpread, oy + bodyOffsetY + bodyH, 2, 3);
+      c.fillRect(ox + 9 + legSpread, oy + bodyOffsetY + bodyH, 2, 3);
+    } else {
+      c.fillStyle = color;
+      c.fillRect(ox + 4, oy + 12, 8, 2);
+    }
+  }
+
+  // idle
+  for (var f = 0; f < 4; f++) draw(f, 0, f % 2 === 0 ? 4 : 5, 0, false);
+  // walking
+  var legs = [1, 0, -1, 0];
+  for (var f = 0; f < 4; f++) draw(f, 1, 4, legs[f], false);
+  // sitting
+  for (var f = 0; f < 2; f++) draw(f, 2, 0, 0, true);
+
+  var img = new Image();
+  img.src = offscreen.toDataURL();
+
+  return new SpriteSheet(img, fw, fh, {
+    idle: { row: 0, frames: 4 },
+    walking: { row: 1, frames: 4 },
+    sitting: { row: 2, frames: 2 },
   });
 }
+
+// --- Character ---
+
+var LERP_SPEED = 0.05;
+var FW = 16;
+var FH = 16;
+var CHAR_SCALE = 2;
+var TARGET_FPS = 30;
+var FRAME_INTERVAL = 1000 / TARGET_FPS;
+
+function BlockCharacter(spriteKey, signalFn) {
+  this.spriteKey = spriteKey;
+  this.signalFn = signalFn;
+
+  // Tile position (set after Room loads)
+  this.tileX = 0;
+  this.tileY = 0;
+  this.tileTargetX = null;
+  this.tileTargetY = null;
+  this.direction = 1;
+  this.walkDir = 'down';
+
+  // Pixel position (set each frame by tileToPixel)
+  this.x = 0;
+  this.groundY = 0;
+
+  // Energy / state
+  this.energy = 0.5;
+  this.targetEnergy = 0.5;
+  this.state = 'idle';
+
+  // Animation
+  this.animFrame = 0;
+  this.animTick = 0;
+}
+
+BlockCharacter.prototype.tick = function (signals) {
+  // Map signal to target energy
+  this.targetEnergy = this.signalFn(signals);
+
+  // Lerp energy
+  this.energy += (this.targetEnergy - this.energy) * LERP_SPEED;
+
+  // Energy determines state
+  if (this.energy < 0.2) {
+    if (this.state !== 'sitting') {
+      this.tileTargetX = null;
+      this.tileTargetY = null;
+    }
+    this.state = 'sitting';
+  } else if (this.energy > 0.6) {
+    this.state = 'walking';
+  } else {
+    if (this.state !== 'idle') {
+      this.tileTargetX = null;
+      this.tileTargetY = null;
+    }
+    this.state = 'idle';
+  }
+
+  // Animation
+  this.animTick++;
+  var framesPerTick = this.state === 'walking' ? 6 : 12;
+  if (this.animTick >= framesPerTick) {
+    this.animTick = 0;
+    this.animFrame++;
+  }
+};
 
 // --- Renderer ---
 
-const canvas = document.getElementById('overlay');
-const ctx = canvas.getContext('2d');
+var canvas = document.getElementById('overlay');
+var ctx = canvas.getContext('2d');
 
-const SCALE = 1;
-const FRAME_W = 16;
-const FRAME_H = 32;
-const TARGET_FPS = 30;
-const FRAME_INTERVAL = 1000 / TARGET_FPS;
+var lastSignals = { activeApp: '', keyboardRate: 0, windowSwitchRate: 0, cpuLoad: 0 };
+var characters = [];
+var spriteSheets = {};
+var showAtlasDebug = false;
+var mouseX = 0;
+var mouseY = 0;
+var propsScrollY = 0;
 
-const DEBUG_ATLAS_CHECK = false;
-
-let lastSignals = { activeApp: '', keyboardRate: 0, windowSwitchRate: 0, cpuLoad: 0 };
-let characters = [];
-let spriteSheets = {};
-let showAtlasDebug = false;
-let mouseX = 0;
-let mouseY = 0;
-let propsScrollY = 0;
-
-async function init() {
+function init() {
   ctx.imageSmoothingEnabled = false;
 
-  // Load Adam sprite sheet — all characters share the same sheet
-  const adamSheet = await loadAdamSheet('../assets/sprites/Adam_16x16.png');
+  // Generate placeholder sprite sheets with distinct colors
   spriteSheets = {
-    walker: adamSheet,
-    operator: adamSheet,
-    switcher: adamSheet,
+    operator: generatePlaceholderSheet('#C06040', '#8B3A2A'),   // red-brown (CPU load)
+    walker:   generatePlaceholderSheet('#5B8C5A', '#3E5F3E'),   // green (keyboard activity)
+    switcher: generatePlaceholderSheet('#4A7FB5', '#2E5A8A'),   // blue (window switches)
   };
 
-  const groundY = 80;
-  characters = [
-    new Walker({ x: 0, groundY }),
-    new Operator({ x: 0, groundY }),
-    new Switcher({ x: 0, groundY }),
-  ];
-
-  // Fixed canvas resolution = room native size; CSS handles scaling
-  canvas.width = Room.ROOM_W;   // 256
-  canvas.height = Room.ROOM_H;  // 400
+  // Fixed canvas resolution = room native size
+  canvas.width = Room.ROOM_W;
+  canvas.height = Room.ROOM_H;
   Room.init({ canvasWidth: canvas.width, canvasHeight: canvas.height });
 
-  for (let i = 0; i < characters.length; i++) {
-    const c = characters[i];
-    const spawn = Room.findWalkableSpawn();
-    c.tileX = spawn.tileX;
-    c.tileY = spawn.tileY;
-    c.tileTargetX = null;
-    c.tileTargetY = null;
-    const p = Room.tileToPixel(c.tileX, c.tileY, canvas.height);
-    c.x = p.x;
-    c.groundY = p.groundY;
-  }
-  for (const c of characters) {
-    c.setWanderBounds(100, canvas.width - 100);
-  }
+  // Create 3 colored block characters mapped to signals
+  characters = [
+    new BlockCharacter('operator', function (s) { return s.cpuLoad; }),
+    new BlockCharacter('walker',   function (s) { return s.keyboardRate; }),
+    new BlockCharacter('switcher', function (s) { return Math.min(1, s.windowSwitchRate / 0.5); }),
+  ];
+  // Switcher lerps faster (original behavior)
+  characters[2].LERP_SPEED_OVERRIDE = 0.08;
 
-  window.innerOffice.onSignalsUpdate((signals) => {
+  // Signals IPC
+  window.innerOffice.onSignalsUpdate(function (signals) {
     lastSignals = signals;
   });
 
+  // Debug tile picker
   if (window.innerOffice.onDebugToggleTilePicker) {
     window.innerOffice.onDebugToggleTilePicker(function (enabled) {
       if (typeof Room !== 'undefined' && Room._setDebugTilePicker) {
@@ -246,32 +188,32 @@ async function init() {
   }
 
   canvas.addEventListener('mousemove', function (e) {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = canvas.width / rect.width;
+    var scaleY = canvas.height / rect.height;
     mouseX = (e.clientX - rect.left) * scaleX;
     mouseY = (e.clientY - rect.top) * scaleY;
   });
 
   canvas.addEventListener('wheel', function (e) {
     if (typeof Room === 'undefined' || !Room.isDebugTilePicker || !Room.isDebugTilePicker() || !Room.getTilePickerRects) return;
-    const layout = Room.getTilePickerRects(propsScrollY);
-    const maxScroll = layout.maxScroll || 0;
+    var layout = Room.getTilePickerRects(propsScrollY);
+    var maxScroll = layout.maxScroll || 0;
     propsScrollY = Math.max(0, Math.min(maxScroll, propsScrollY + e.deltaY));
     e.preventDefault();
   }, { passive: false });
 
   canvas.addEventListener('click', function (e) {
     if (typeof Room === 'undefined' || !Room.isDebugTilePicker || !Room.isDebugTilePicker() || !Room.getTilePickerPick) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const cx = (e.clientX - rect.left) * scaleX;
-    const cy = (e.clientY - rect.top) * scaleY;
-    const pick = Room.getTilePickerPick(cx, cy, propsScrollY);
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = canvas.width / rect.width;
+    var scaleY = canvas.height / rect.height;
+    var cx = (e.clientX - rect.left) * scaleX;
+    var cy = (e.clientY - rect.top) * scaleY;
+    var pick = Room.getTilePickerPick(cx, cy, propsScrollY);
     if (pick) {
       console.log('PICK ' + pick.atlas + ': {x:' + pick.tx + ', y:' + pick.ty + '}');
-      const snippet = '{ x: ' + pick.tx + ', y: ' + pick.ty + ' }';
+      var snippet = '{ x: ' + pick.tx + ', y: ' + pick.ty + ' }';
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(snippet).catch(function () {});
       }
@@ -279,77 +221,120 @@ async function init() {
   });
 
   if (typeof Room !== 'undefined' && Room.loadAtlases) {
-    Room.loadAtlases('../assets/tiles/').catch(function () {});
+    Room.loadAtlases('../assets/tiles/').then(function () {
+      // Spawn characters in walkable positions once the room is loaded
+      for (var i = 0; i < characters.length; i++) {
+        var spawn = Room.findWalkableSpawn();
+        characters[i].tileX = spawn.tileX;
+        characters[i].tileY = spawn.tileY;
+      }
+    }).catch(function () {});
   }
   requestAnimationFrame(loop);
 }
 
-let lastTime = 0;
+var lastTime = 0;
 
 function loop(timestamp) {
   requestAnimationFrame(loop);
 
-  const elapsed = timestamp - lastTime;
+  var elapsed = timestamp - lastTime;
   if (elapsed < FRAME_INTERVAL) return;
   lastTime = timestamp - (elapsed % FRAME_INTERVAL);
 
-  const floor = Room.getFloorBounds();
-  const spriteW = FRAME_W * SCALE;
-
-  for (const char of characters) {
-    char.setFloorBounds(floor, canvas.height, spriteW);
-    char.tick(lastSignals);
+  // --- Update characters ---
+  var i, char;
+  for (i = 0; i < characters.length; i++) {
+    char = characters[i];
+    // Apply per-character lerp override
+    if (char.LERP_SPEED_OVERRIDE) {
+      var saved = LERP_SPEED;
+      LERP_SPEED = char.LERP_SPEED_OVERRIDE;
+      char.tick(lastSignals);
+      LERP_SPEED = saved;
+    } else {
+      char.tick(lastSignals);
+    }
   }
 
-  for (const char of characters) {
-    if (char.tileX == null || char.tileY == null) {
-      const b = Room.getInteriorTileBounds();
-      char.tileX = (b.minX + b.maxX) / 2;
-      char.tileY = (b.minY + b.maxY) / 2;
-      char.tileTargetX = char.tileTargetY = null;
-    }
-    if (char.state === 'walking' && Room.stepCharacterTowardTarget) {
+  // Walking: use Room pathfinding
+  for (i = 0; i < characters.length; i++) {
+    char = characters[i];
+    if (char.state === 'walking') {
       Room.stepCharacterTowardTarget(char);
     }
   }
+
+  // Separation and clamping
   if (Room.separation) Room.separation(characters);
   if (Room.clampCharacters) Room.clampCharacters(characters);
-  for (const char of characters) {
-    const p = Room.tileToPixel(char.tileX, char.tileY, canvas.height);
-    char.x = p.x;
-    char.groundY = p.groundY;
+
+  // Convert tile → pixel
+  for (i = 0; i < characters.length; i++) {
+    var p = Room.tileToPixel(characters[i].tileX, characters[i].tileY, canvas.height);
+    characters[i].x = p.x;
+    characters[i].groundY = p.groundY;
   }
 
+  // --- Render ---
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Layer 0: floor/walls
+  // Layer 0: floor/walls (always behind everything)
   Room.drawBase(ctx);
 
-  // Characters (between floor and furniture)
-  for (const char of characters) {
-    const rs = char.getRenderState();
-    const sheet = spriteSheets[rs.spriteKey];
-    if (!sheet) continue;
+  // Build combined draw list: layer1 objects + characters, sorted by foot_y
+  var drawList = [];
 
-    let animName = rs.state;
-    if (rs.state === 'walking') {
-      animName = 'walk_' + (rs.walkDir || 'down');
+  // Add layer1 objects
+  var objects = Room.getLayer1Objects();
+  if (objects) {
+    for (i = 0; i < objects.length; i++) {
+      drawList.push({ type: 'object', foot_y: objects[i].foot_y, obj: objects[i] });
     }
-
-    const { sx, sy, sw, sh } = sheet.getFrame(animName, rs.frame);
-    const drawX = rs.x;
-    const drawY = canvas.height - rs.y - FRAME_H * SCALE;
-
-    ctx.drawImage(sheet.image, sx, sy, sw, sh, drawX, drawY, FRAME_W * SCALE, FRAME_H * SCALE);
   }
 
-  // Layer 1: furniture overlay (in front of characters)
-  Room.drawProps(ctx);
+  // Add characters (foot_y = bottom edge of their tile in screen Y coords)
+  for (i = 0; i < characters.length; i++) {
+    char = characters[i];
+    var charFootY = (char.tileY + 1) * 16;
+    drawList.push({ type: 'character', foot_y: charFootY, char: char });
+  }
 
+  // Sort by foot_y ascending (smaller = further back = drawn first)
+  drawList.sort(function (a, b) { return a.foot_y - b.foot_y; });
+
+  // Draw each item in sorted order
+  for (i = 0; i < drawList.length; i++) {
+    var item = drawList[i];
+    if (item.type === 'object') {
+      Room.drawLayer1Object(ctx, item.obj);
+    } else {
+      char = item.char;
+      var sheet = spriteSheets[char.spriteKey];
+      if (!sheet) continue;
+
+      var frameData = sheet.getFrame(char.state, char.animFrame);
+      var dw = FW * CHAR_SCALE;
+      var dh = FH * CHAR_SCALE;
+      var drawX = char.x - (dw - FW) / 2;
+      var drawY = canvas.height - char.groundY - dh;
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (char.direction === -1) {
+        ctx.translate(drawX + dw, drawY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sheet.image, frameData.sx, frameData.sy, frameData.sw, frameData.sh, 0, 0, dw, dh);
+      } else {
+        ctx.drawImage(sheet.image, frameData.sx, frameData.sy, frameData.sw, frameData.sh, drawX, drawY, dw, dh);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Debug overlays
   if (typeof Room !== 'undefined' && Room.isDebugTilePicker && Room.isDebugTilePicker() && Room.drawTilePicker) {
     Room.drawTilePicker(ctx, mouseX, mouseY, propsScrollY);
-  } else if (DEBUG_ATLAS_CHECK && typeof Room !== 'undefined' && Room.drawAtlasHealthCheck) {
-    Room.drawAtlasHealthCheck(ctx);
   }
   if (showAtlasDebug && typeof Room !== 'undefined' && Room.drawAtlasDebug) {
     Room.drawAtlasDebug(ctx, mouseX, mouseY);

@@ -1,0 +1,362 @@
+{
+  "source": "layer1_props.png",
+  "image_size": {
+    "w": 256,
+    "h": 272
+  },
+  "object_count": 35,
+  "description": "Layer1 objects for depth sorting. Desks and chairs separated via eraser-cut method. Draw each object from layer1_props.png using (x,y,w,h) as source rect.",
+  "usage": "Sort all objects + characters by foot_y ascending, draw in order. Character foot_y = sprite bottom Y.",
+  "objects": [
+    {
+      "id": 0,
+      "x": 19,
+      "y": 3,
+      "w": 26,
+      "h": 13,
+      "foot_y": 15,
+      "pixel_count": 332,
+      "label": "wall_item"
+    },
+    {
+      "id": 1,
+      "x": 29,
+      "y": 87,
+      "w": 47,
+      "h": 57,
+      "foot_y": 143,
+      "pixel_count": 2077,
+      "label": "desk_lower"
+    },
+    {
+      "id": 2,
+      "x": 34,
+      "y": 20,
+      "w": 11,
+      "h": 21,
+      "foot_y": 40,
+      "pixel_count": 205,
+      "label": "misc"
+    },
+    {
+      "id": 3,
+      "x": 45,
+      "y": 23,
+      "w": 44,
+      "h": 57,
+      "foot_y": 79,
+      "pixel_count": 2001,
+      "label": "desk_upper"
+    },
+    {
+      "id": 4,
+      "x": 48,
+      "y": 144,
+      "w": 16,
+      "h": 14,
+      "foot_y": 157,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 5,
+      "x": 64,
+      "y": 80,
+      "w": 16,
+      "h": 14,
+      "foot_y": 93,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 6,
+      "x": 64,
+      "y": 180,
+      "w": 31,
+      "h": 24,
+      "foot_y": 203,
+      "pixel_count": 732,
+      "label": "floor_item"
+    },
+    {
+      "id": 7,
+      "x": 74,
+      "y": 206,
+      "w": 22,
+      "h": 30,
+      "foot_y": 235,
+      "pixel_count": 617,
+      "label": "floor_item"
+    },
+    {
+      "id": 8,
+      "x": 76,
+      "y": 101,
+      "w": 48,
+      "h": 43,
+      "foot_y": 143,
+      "pixel_count": 1812,
+      "label": "desk_lower"
+    },
+    {
+      "id": 9,
+      "x": 81,
+      "y": 7,
+      "w": 8,
+      "h": 23,
+      "foot_y": 29,
+      "pixel_count": 178,
+      "label": "misc"
+    },
+    {
+      "id": 10,
+      "x": 82,
+      "y": 247,
+      "w": 28,
+      "h": 9,
+      "foot_y": 255,
+      "pixel_count": 194,
+      "label": "floor_item"
+    },
+    {
+      "id": 11,
+      "x": 89,
+      "y": 7,
+      "w": 22,
+      "h": 23,
+      "foot_y": 29,
+      "pixel_count": 486,
+      "label": "misc"
+    },
+    {
+      "id": 12,
+      "x": 89,
+      "y": 37,
+      "w": 48,
+      "h": 43,
+      "foot_y": 79,
+      "pixel_count": 1831,
+      "label": "desk_upper"
+    },
+    {
+      "id": 13,
+      "x": 96,
+      "y": 144,
+      "w": 16,
+      "h": 14,
+      "foot_y": 157,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 14,
+      "x": 96,
+      "y": 188,
+      "w": 16,
+      "h": 20,
+      "foot_y": 207,
+      "pixel_count": 244,
+      "label": "chair_upper"
+    },
+    {
+      "id": 15,
+      "x": 112,
+      "y": 80,
+      "w": 16,
+      "h": 14,
+      "foot_y": 93,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 16,
+      "x": 112,
+      "y": 177,
+      "w": 32,
+      "h": 72,
+      "foot_y": 248,
+      "pixel_count": 1406,
+      "label": "floor_item"
+    },
+    {
+      "id": 17,
+      "x": 113,
+      "y": 10,
+      "w": 14,
+      "h": 16,
+      "foot_y": 25,
+      "pixel_count": 224,
+      "label": "misc"
+    },
+    {
+      "id": 18,
+      "x": 114,
+      "y": 181,
+      "w": 12,
+      "h": 23,
+      "foot_y": 203,
+      "pixel_count": 202,
+      "label": "floor_item"
+    },
+    {
+      "id": 19,
+      "x": 124,
+      "y": 87,
+      "w": 48,
+      "h": 57,
+      "foot_y": 143,
+      "pixel_count": 2098,
+      "label": "desk_lower"
+    },
+    {
+      "id": 20,
+      "x": 129,
+      "y": 8,
+      "w": 8,
+      "h": 30,
+      "foot_y": 37,
+      "pixel_count": 228,
+      "label": "misc"
+    },
+    {
+      "id": 21,
+      "x": 137,
+      "y": 8,
+      "w": 55,
+      "h": 72,
+      "foot_y": 79,
+      "pixel_count": 2651,
+      "label": "desk_upper"
+    },
+    {
+      "id": 22,
+      "x": 144,
+      "y": 144,
+      "w": 16,
+      "h": 14,
+      "foot_y": 157,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 23,
+      "x": 160,
+      "y": 80,
+      "w": 16,
+      "h": 14,
+      "foot_y": 93,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 24,
+      "x": 161,
+      "y": 7,
+      "w": 30,
+      "h": 23,
+      "foot_y": 29,
+      "pixel_count": 664,
+      "label": "desk_upper"
+    },
+    {
+      "id": 25,
+      "x": 172,
+      "y": 101,
+      "w": 48,
+      "h": 43,
+      "foot_y": 143,
+      "pixel_count": 1812,
+      "label": "desk_lower"
+    },
+    {
+      "id": 26,
+      "x": 192,
+      "y": 20,
+      "w": 16,
+      "h": 18,
+      "foot_y": 37,
+      "pixel_count": 216,
+      "label": "misc"
+    },
+    {
+      "id": 27,
+      "x": 192,
+      "y": 144,
+      "w": 16,
+      "h": 14,
+      "foot_y": 157,
+      "pixel_count": 204,
+      "label": "chair_upper"
+    },
+    {
+      "id": 28,
+      "x": 210,
+      "y": 9,
+      "w": 12,
+      "h": 10,
+      "foot_y": 18,
+      "pixel_count": 120,
+      "label": "misc"
+    },
+    {
+      "id": 29,
+      "x": 210,
+      "y": 23,
+      "w": 13,
+      "h": 15,
+      "foot_y": 37,
+      "pixel_count": 186,
+      "label": "misc"
+    },
+    {
+      "id": 30,
+      "x": 211,
+      "y": 49,
+      "w": 26,
+      "h": 27,
+      "foot_y": 75,
+      "pixel_count": 600,
+      "label": "desk_upper"
+    },
+    {
+      "id": 31,
+      "x": 220,
+      "y": 101,
+      "w": 19,
+      "h": 43,
+      "foot_y": 143,
+      "pixel_count": 208,
+      "label": "misc"
+    },
+    {
+      "id": 32,
+      "x": 224,
+      "y": 144,
+      "w": 16,
+      "h": 16,
+      "foot_y": 159,
+      "pixel_count": 224,
+      "label": "chair_upper"
+    },
+    {
+      "id": 33,
+      "x": 224,
+      "y": 176,
+      "w": 16,
+      "h": 25,
+      "foot_y": 200,
+      "pixel_count": 327,
+      "label": "floor_item"
+    },
+    {
+      "id": 34,
+      "x": 226,
+      "y": 8,
+      "w": 14,
+      "h": 30,
+      "foot_y": 37,
+      "pixel_count": 368,
+      "label": "misc"
+    }
+  ]
+}
